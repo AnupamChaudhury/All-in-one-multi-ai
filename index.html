@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>ALL IN ONE MULTI AI · 输入修复版</title>
+    <!-- Firebase SDK -->
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js"></script>
+    <!-- 字体 -->
+    <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&display=swap" rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Share Tech Mono', monospace;
+        }
+        body {
+            background-color: #050505;
+            color: #0f0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            overflow: hidden;
+            background-image: radial-gradient(circle, #0a190f 0%, #000000 80%);
+        }
+
+        /* 加载浮层 */
+        #loading-overlay {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: #000;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 9999;
+            backdrop-filter: blur(3px);
+        }
+        .loader-container { text-align: center; }
+        .hacker-loader {
+            width: 80px; height: 80px;
+            border: 4px solid rgba(0,255,0,0.2);
+            border-top: 4px solid #0f0;
+            border-right: 4px solid #0f0;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 20px;
+            box-shadow: 0 0 15px #0f0;
+        }
+        .loading-text { color: #0f0; font-size: 1.2rem; letter-spacing: 2px; text-shadow: 0 0 5px #0f0; }
+        .loading-dots { margin-top: 15px; }
+        .loading-dots span {
+            display: inline-block; width: 10px; height: 10px; background: #0f0;
+            border-radius: 50%; margin: 0 5px; animation: bounce 1.4s infinite;
+        }
+        .loading-dots span:nth-child(1) { animation-delay: -0.32s; }
+        .loading-dots span:nth-child(2) { animation-delay: -0.16s; }
+        @keyframes bounce {
+            0%,80%,100%{transform:scale(0);opacity:0.3;} 40%{transform:scale(1);opacity:1;}
+        }
+        @keyframes spin { 0%{transform:rotate(0deg);} 100%{transform:rotate(360deg);} }
+
+        /* 屏幕切换 */
+        .screen {
+            display: none;
+            width: 100%; height: 100%;
+            flex-direction: column;
+        }
+        .screen.active { display: flex; }
+
+        /* 登录界面 */
+        #auth-screen {
+            justify-content: center; align-items: center; text-align: center;
+        }
+        .auth-box {
+            width: 300px; background: rgba(0,255,0,0.05); padding: 30px;
+            border: 1px solid #0f0; box-shadow: 0 0 15px rgba(0,255,0,0.2);
+            display: flex; flex-direction: column; gap: 15px;
+        }
+        .status-text { font-size: 0.8rem; text-align: left; height: 15px; margin-top: -10px; }
+        .status-available { color: #0f0; } .status-taken { color: #f00; }
+        .error-text { color: #f00; font-size: 0.8rem; margin-top: 10px; }
+        .glitch {
+            font-size: 3rem; font-weight: bold; color: #0f0;
+            text-shadow: 0 0 10px #0f0; margin-bottom: 20px;
+        }
+        .neon-text { color: #0ff; text-shadow: 0 0 5px #0ff; font-size: 1.5rem; }
+        .cyber-input {
+            background: #000; border: 1px solid #0f0; color: #0f0;
+            padding: 10px; outline: none; width: 100%;
+        }
+        .cyber-btn {
+            background: #0f0; color: #000; border: 1px solid #0f0;
+            padding: 10px; cursor: pointer; font-weight: bold;
+            text-transform: uppercase; width: 100%;
+        }
+        .cyber-btn-outline {
+            background: transparent; color: #0f0; border: 1px solid #0f0;
+            padding: 10px; cursor: pointer; text-transform: uppercase;
+            width: 100%; margin-top: 5px;
+        }
+        .cyber-btn-small {
+            background: transparent; color: #0f0; border: 1px solid #0f0;
+            padding: 5px 10px; cursor: pointer; font-size: 0.8rem;
+        }
+
+        /* 聊天头部 */
+        .cyber-header {
+            display: flex; justify-content: space-between; align-items: center;
+            padding: 12px 15px; border-bottom: 1px solid #0f0;
+            background: rgba(0,255,0,0.1);
+        }
+
+        /* 聊天容器 — 弹性滚动区域 */
+        .chat-container {
+            flex: 1;
+            padding: 15px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        /* 消息气泡 */
+        .message {
+            padding: 10px; border-left: 2px solid #0f0;
+            background: rgba(0,255,0,0.05); max-width: 85%;
+            word-wrap: break-word; line-height: 1.4;
+        }
+        .message.user-msg {
+            align-self: flex-end; border-left: none; border-right: 2px solid #0ff;
+            background: rgba(0,255,255,0.05); color: #0ff;
+        }
+        .message img {
+            max-width: 100%; border: 1px solid #0f0; margin-top: 10px;
+            display: block; box-shadow: 0 0 10px #0f0; border-radius: 5px;
+        }
+        .user-id { font-weight: bold; color: #fff; margin-right: 5px; }
+        .timestamp { font-size: 0.65rem; opacity: 0.7; margin-left: 8px; }
+
+        /* 底部输入区域 — 固定可见 */
+        .input-area {
+            padding: 12px 15px;
+            border-top: 1px solid #0f0;
+            background: #050505;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            flex-shrink: 0;  /* 防止被压缩 */
+        }
+        .input-row {
+            display: flex; gap: 10px; align-items: center;
+        }
+        .file-preview-container {
+            display: flex; flex-wrap: wrap; gap: 8px; min-height: 40px;
+        }
+        .preview-image {
+            position: relative; width: 55px; height: 55px;
+            border: 1px solid #0f0; border-radius: 5px; overflow: hidden; background: #000;
+        }
+        .preview-image img { width: 100%; height: 100%; object-fit: cover; }
+        .remove-preview {
+            position: absolute; top: -6px; right: -6px; background: #f00; color: #fff;
+            border-radius: 50%; width: 20px; height: 20px; font-size: 14px;
+            text-align: center; line-height: 18px; cursor: pointer; border: none;
+        }
+        .file-label {
+            background: transparent; color: #0f0; border: 1px solid #0f0;
+            padding: 8px 12px; cursor: pointer; font-size: 0.8rem; white-space: nowrap;
+        }
+        #user-input { flex: 1; }
+        #send-btn { width: auto; padding: 8px 20px; }
+
+        /* 微调 */
+        .system-msg { border-left-color: #ff0; background: rgba(255,255,0,0.05); }
+        .spinner {
+            display: inline-block; width: 16px; height: 16px;
+            border: 2px solid rgba(0,255,0,0.2); border-top: 2px solid #0f0;
+            border-radius: 50%; animation: spin 0.8s linear infinite;
+            margin-right: 8px; vertical-align: middle;
+        }
+        /* 未登录提示 */
+        .login-hint {
+            color: #aaa; font-size: 0.9rem; margin-top: 15px; border-top: 1px dashed #0f0; padding-top: 15px;
+        }
+    </style>
+</head>
+<body>
+
+<!-- 加载浮层 -->
+<div id="loading-overlay">
+    <div class="loader-container">
+        <div class="hacker-loader"></div>
+        <p class="loading-text">INITIALIZING SECURE CONNECTION...</p>
+        <div class="loading-dots"><span></span><span></span><span></span></div>
+    </div>
+</div>
+
+<!-- 登录界面 -->
+<div id="auth-screen" class="screen">
+    <div class="glitch-container">
+        <h1 class="glitch">MULTI.AI.CORE</h1>
+    </div>
+    <div class="auth-box">
+        <input type="text" id="username-input" class="cyber-input" placeholder="ENTER USERNAME" autocomplete="off">
+        <div id="username-status" class="status-text"></div>
+        <input type="password" id="password-input" class="cyber-input" placeholder="ENTER PASSWORD">
+        <div class="auth-buttons">
+            <button id="login-btn" class="cyber-btn">LOGIN</button>
+            <button id="signup-btn" class="cyber-btn-outline">SIGN UP</button>
+        </div>
+        <div id="auth-error" class="error-text"></div>
+        <div class="login-hint">
+            ⚡ 测试账号: test / 123456 (先注册再登录) <br>
+            👇 登录后即可看到输入框
+        </div>
+    </div>
+</div>
+
+<!-- 聊天界面 -->
+<div id="chat-screen" class="screen">
+    <header class="cyber-header">
+        <h2 class="neon-text">ALL IN ONE MULTI AI</h2>
+        <button id="logout-btn" class="cyber-btn-small">DISCONNECT</button>
+    </header>
+
+    <div id="chat-box" class="chat-container">
+        <!-- 动态添加消息 -->
+    </div>
+
+    <!-- 底部输入区域（始终显示） -->
+    <div class="input-area">
+        <div class="file-preview-container" id="file-preview-container"></div>
+        <div class="input-row">
+            <label for="file-input" class="cyber-btn-small file-label">📎 ATTACH</label>
+            <input type="file" id="file-input" multiple accept="image/*" style="display:none">
+            <input type="text" id="user-input" class="cyber-input" placeholder="Ask anything or generate image...">
+            <button id="send-btn" class="cyber-btn">EXECUTE</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    (function(){
+        // ---------- FIREBASE ----------
+        const firebaseConfig = {
+            apiKey: "AIzaSyCtZS0zdzweTScbf1PweQrnkyE3NBjZUZ0",
+            authDomain: "all-in-one-multi-ai.firebaseapp.com",
+            projectId: "all-in-one-multi-ai",
+            storageBucket: "all-in-one-multi-ai.firebasestorage.app",
+            messagingSenderId: "1045287599915",
+            appId: "1:1045287599915:web:01666dbfc17e0ff2f14f6e",
+            measurementId: "G-8P9TX4PH7S"
+        };
+        firebase.initializeApp(firebaseConfig);
+        const auth = firebase.auth();
+        const db = firebase.firestore();
+
+        // ---------- DOM ----------
+        const authScreen = document.getElementById('auth-screen');
+        const chatScreen = document.getElementById('chat-screen');
+        const usernameInput = document.getElementById('username-input');
+        const passwordInput = document.getElementById('password-input');
+        const statusText = document.getElementById('username-status');
+        const errorText = document.getElementById('auth-error');
+        const chatBox = document.getElementById('chat-box');
+        const userInput = document.getElementById('user-input');
+        const loadingOverlay = document.getElementById('loading-overlay');
+        const fileInput = document.getElementById('file-input');
+        const previewContainer = document.getElementById('file-preview-container');
+        const sendBtn = document.getElementById('send-btn');
+        const logoutBtn = document.getElementById('logout-btn');
+        const loginBtn = document.getElementById('login-btn');
+        const signupBtn = document.getElementById('signup-btn');
+
+        // ---------- STATE ----------
+        let currentUser = null;
+        let usernameAvailable = false;
+        let selectedFiles = [];
+        let typingTimer;
+        const OPENROUTER_API_KEY = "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";
+
+        // 添加消息
+        function addMessage(sender, text, type, imgUrl = null, userImages = null) {
+            const div = document.createElement('div');
+            div.className = `message ${type}`;
+            const time = new Date().toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
+            let html = `<span class="user-id">${sender}</span> <span class="timestamp">${time}</span><br>${text}`;
+            if (userImages && userImages.length) {
+                userImages.forEach(img => { html += `<br><img src="${img}" style="max-width:150px; max-height:150px; margin:5px; border-radius:8px; border:1px solid #0f0;">`; });
+            }
+            if (imgUrl) {
+                html += `<br><img src="${imgUrl}" loading="lazy" style="max-width:100%; border-radius:12px; margin-top:8px;">`;
+            }
+            div.innerHTML = html;
+            chatBox.appendChild(div);
+            chatBox.scrollTop = chatBox.scrollHeight;
+        }
+
+        function showAuthError(m) { errorText.innerText = m; setTimeout(()=> errorText.innerText="", 3000); }
+
+        // 文件预览
+        function updatePreview() {
+            previewContainer.innerHTML = '';
+            selectedFiles.forEach((file, idx) => {
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    const div = document.createElement('div');
+                    div.className = 'preview-image';
+                    div.innerHTML = `<img src="${e.target.result}"><button class="remove-preview" data-idx="${idx}">✕</button>`;
+                    previewContainer.appendChild(div);
+                    div.querySelector('.remove-preview').onclick = () => {
+                        selectedFiles.splice(idx, 1);
+                        updatePreview();
+                    };
+                };
+                reader.readAsDataURL(file);
+            });
+        }
+        fileInput.addEventListener('change', (e) => {
+            selectedFiles.push(...Array.from(e.target.files));
+            updatePreview();
+            fileInput.value = '';
+        });
+
+        // AI 文本
+        async function getOpenRouterResponse(prompt, imageCount = 0) {
+            let content = prompt;
+            if (imageCount > 0) content += `\n[User sent ${imageCount} image(s). Describe them if relevant.]`;
+            try {
+                const res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json", "Authorization": `Bearer ${OPENROUTER_API_KEY}` },
+                    body: JSON.stringify({
+                        model: "openai/gpt-3.5-turbo",
+                        messages: [
+                            { role: "system", content: "You are a helpful AI. Respond in Hinglish (Hindi+English). Be friendly." },
+                            { role: "user", content: content }
+                        ],
+                        temperature: 0.7, max_tokens: 500
+                    })
+                });
+                const data = await res.json();
+                return data.error ? `❌ ${data.error.message}` : data.choices[0].message.content;
+            } catch(e) { return `❌ Network error: ${e.message}`; }
+        }
+
+        // 生成图片
+        async function generateImage(prompt) {
+            let clean = prompt.toLowerCase().replace(/(meri|mere|liye|ak|photo|image|pic|karo|do|banao|ban|create|generate|draw|dikhao|make|render|paint|show|produce|de|chahiye|taseer|tasveer)/gi, '');
+            clean = clean.replace(/\s+/g,' ').trim() || "beautiful landscape";
+            return `https://image.pollinations.ai/prompt/${encodeURIComponent(clean)}?width=512&height=512&nologo=true`;
+        }
+
+        // 核心发送逻辑
+        async function handleSend() {
+            if (!currentUser) { showAuthError("Please login first"); auth.signOut(); return; }
+            const text = userInput.value.trim();
+            const hasFiles = selectedFiles.length > 0;
+            if (!text && !hasFiles) return;
+
+            // 用户消息
+            if (hasFiles) {
+                const urls = await Promise.all(selectedFiles.map(f => new Promise(r => {
+                    const reader = new FileReader();
+                    reader.onload = e => r(e.target.result);
+                    reader.readAsDataURL(f);
+                })));
+                addMessage(currentUser, text || "📷 Sent images", 'user-msg', null, urls);
+            } else {
+                addMessage(currentUser, text, 'user-msg');
+            }
+            userInput.value = '';
+
+            const lower = text.toLowerCase();
+            const isImageGen = /(banao|ban|create|generate|draw|dikhao|make|photo banao|image banao|pic chahiye|taseer|tasveer).*(photo|image|pic|taseer|tasveer)|(photo|image|pic).*(banao|ban|create|generate|draw)/i.test(lower) 
+                            || (lower.includes('banao') && (lower.includes('photo')||lower.includes('image'))) 
+                            || lower.includes('draw');
+
+            if (isImageGen && text) {
+                let prompt = text.replace(/(banao|ban|create|generate|draw|dikhao|make|photo|image|picture|pic|taseer|tasveer|meri|mere|liye|karo|do|de|chahiye)/gi, '');
+                prompt = prompt.replace(/\s+/g,' ').trim() || "beautiful landscape";
+                const loadId = 'load-img-'+Date.now();
+                const loadDiv = document.createElement('div');
+                loadDiv.id = loadId; loadDiv.className = 'message ai-msg';
+                loadDiv.innerHTML = `<span class="user-id">AI</span> <span class="timestamp">${new Date().toLocaleTimeString()}</span><br><div class="spinner"></div> 🎨 Photo bana raha hoon...`;
+                chatBox.appendChild(loadDiv); chatBox.scrollTop = chatBox.scrollHeight;
+                const imgUrl = await generateImage(prompt);
+                document.getElementById(loadId)?.remove();
+                addMessage("AI", `🖼️ Ye rahi teri photo: "${prompt}"`, 'ai-msg', imgUrl);
+                db.collection('chats').add({ uid: currentUser, prompt: text, response: "Image generated", timestamp: firebase.firestore.FieldValue.serverTimestamp() }).catch(()=>{});
+                selectedFiles = []; updatePreview();
+                return;
+            }
+
+            // 文本回复
+            const loadId = 'load-txt-'+Date.now();
+            const loadDiv = document.createElement('div');
+            loadDiv.id = loadId; loadDiv.className = 'message ai-msg';
+            loadDiv.innerHTML = `<span class="user-id">AI</span> <span class="timestamp">${new Date().toLocaleTimeString()}</span><br><div class="spinner"></div> ⚡ Soch raha hoon...`;
+            chatBox.appendChild(loadDiv); chatBox.scrollTop = chatBox.scrollHeight;
+            const aiText = await getOpenRouterResponse(text, selectedFiles.length);
+            document.getElementById(loadId)?.remove();
+            addMessage("AI", aiText, 'ai-msg');
+            db.collection('chats').add({ uid: currentUser, prompt: text + (selectedFiles.length?` [${selectedFiles.length} images]`:''), response: aiText, timestamp: firebase.firestore.FieldValue.serverTimestamp() }).catch(()=>{});
+            selectedFiles = []; updatePreview();
+        }
+
+        // 监听发送
+        sendBtn.addEventListener('click', handleSend);
+        userInput.addEventListener('keypress', e => { if(e.key==='Enter') handleSend(); });
+
+        // 用户名检查
+        usernameInput.addEventListener('input', () => {
+            clearTimeout(typingTimer);
+            const uname = usernameInput.value.trim().toLowerCase();
+            if(uname.length < 3) { statusText.innerHTML = ""; return; }
+            typingTimer = setTimeout(async () => {
+                statusText.innerHTML = "CHECKING...";
+                const doc = await db.collection('usernames').doc(uname).get();
+                if (doc.exists) {
+                    statusText.innerHTML = "[!] UNAVAILABLE"; statusText.className = "status-text status-taken";
+                    usernameAvailable = false;
+                } else {
+                    statusText.innerHTML = "[✓] AVAILABLE"; statusText.className = "status-text status-available";
+                    usernameAvailable = true;
+                }
+            }, 400);
+        });
+
+        signupBtn.addEventListener('click', async () => {
+            const uname = usernameInput.value.trim().toLowerCase();
+            const pass = passwordInput.value;
+            if(!usernameAvailable || uname.length<3) return showAuthError("Choose available username (min 3 chars)");
+            try {
+                const res = await auth.createUserWithEmailAndPassword(`${uname}@nexus.local`, pass);
+                await db.collection('usernames').doc(uname).set({ uid: res.user.uid });
+                await res.user.updateProfile({ displayName: uname });
+            } catch(e) { showAuthError(e.message); }
+        });
+
+        loginBtn.addEventListener('click', async () => {
+            const uname = usernameInput.value.trim().toLowerCase();
+            const pass = passwordInput.value;
+            try {
+                await auth.signInWithEmailAndPassword(`${uname}@nexus.local`, pass);
+            } catch(e) { showAuthError("INVALID CREDENTIALS"); }
+        });
+
+        logoutBtn.addEventListener('click', () => auth.signOut());
+
+        // 认证状态管理
+        authScreen.style.display = 'none'; chatScreen.style.display = 'none'; loadingOverlay.style.display = 'flex';
+        auth.onAuthStateChanged(user => {
+            setTimeout(() => {
+                if (user) {
+                    currentUser = user.displayName;
+                    authScreen.style.display = 'none';
+                    chatScreen.style.display = 'flex';
+                    if (chatBox.children.length === 0) {
+                        addMessage("SYSTEM", "✅ Local AI Engine Initialized. Type below or attach images.", 'system-msg');
+                    }
+                    userInput.focus();
+                } else {
+                    currentUser = null;
+                    authScreen.style.display = 'flex';
+                    chatScreen.style.display = 'none';
+                }
+                loadingOverlay.style.display = 'none';
+            }, 400);
+        });
+
+        // 清理错误
+        passwordInput.addEventListener('focus', ()=> errorText.innerText='');
+        usernameInput.addEventListener('focus', ()=> errorText.innerText='');
+    })();
+</script>
+</body>
+</html>
